@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Writer.Api/Writer.Api.csproj" />
+  <Project Path="Writer.Core/Writer.Core.csproj" />
+  <Project Path="Writer.Migrations/Writer.Migrations.csproj" />
+  <Project Path="Writer.Shared/Writer.Shared.csproj" />
+</Solution>
