@@ -3,4 +3,5 @@
   <Project Path="Writer.Core/Writer.Core.csproj" />
   <Project Path="Writer.Migrations/Writer.Migrations.csproj" />
   <Project Path="Writer.Shared/Writer.Shared.csproj" />
+  <Project Path="Writer.Tests/Writer.Tests.csproj" />
 </Solution>

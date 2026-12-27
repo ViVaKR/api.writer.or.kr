@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- CS9113: 뼈대 단계의 미사용 주입 / CA1873: 로그 성능 권고는 나중에 -->
+    <NoWarn>$(NoWarn);CS9113;CA1873</NoWarn>
+  </PropertyGroup>
+</Project>
