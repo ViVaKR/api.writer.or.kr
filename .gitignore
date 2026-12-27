@@ -488,3 +488,4 @@ scripts/
 backup/
 sql/
 publish.ps1
+k8s/
