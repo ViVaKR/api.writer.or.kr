@@ -1,6 +1,6 @@
-@Writer.Api_HostAddress = http://localhost:5163
+@HOST = http://localhost:5163
 
-GET {{Writer.Api_HostAddress}}/weatherforecast/
+GET {{HOST}}/weatherforecast/
 Accept: application/json
 
 ###

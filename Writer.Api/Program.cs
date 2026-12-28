@@ -1,9 +1,9 @@
-// using Writer.Shared.Extensions;
+using Writer.Shared.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // * 1 Data Protection
-// builder.Services.AddCommonDataProtection(builder.Configuration, builder.Environment);
+builder.Services.AddCommonDataProtection(builder.Configuration, builder.Environment);
 
 builder.Services.AddControllers();
 
