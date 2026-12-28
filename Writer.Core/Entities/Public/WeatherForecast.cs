@@ -1,4 +1,4 @@
-namespace Writer.Api;
+namespace Writer.Core.Entities.Public;
 
 public class WeatherForecast
 {

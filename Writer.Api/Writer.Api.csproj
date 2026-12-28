@@ -4,9 +4,13 @@
     <UserSecretsId>f0e07bc9-2c84-4b0f-962a-14fb1ecad36f</UserSecretsId>
   </PropertyGroup>
 
-    <ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Writer.Shared/Writer.Shared.csproj" />
     <ProjectReference Include="../Writer.Migrations/Writer.Migrations.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Label="Chat">
+    <PackageReference Include="ViVaKR.Chat" />
   </ItemGroup>
 
 </Project>
