@@ -19,7 +19,7 @@ builder.Services.AddInfrastructureConfigs();
 builder.Services.AddControllerServices();
 
 // *5. Identity
-// builder.Services.AddIdentityConfigration();
+builder.Services.AddIdentityConfiguration();
 
 // *6. Jwt Authentication
 

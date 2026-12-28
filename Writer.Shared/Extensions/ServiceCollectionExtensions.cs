@@ -5,15 +5,18 @@ using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Writer.Core.Entities.Auth;
 using Writer.Core.Options;
 using Writer.Core.Results;
 using Writer.Shared.Constants;
 using Writer.Shared.Conventions;
+using Writer.Shared.Data;
 using Writer.Shared.Exceptions;
 
 namespace Writer.Shared.Extensions;
@@ -185,6 +188,33 @@ public static class ServiceCollectionExtensions
                     Result.ValidationFailed(errors).WithTraceId(ctx.HttpContext.TraceIdentifier));
             };
         });
+        return services;
+    }
+
+    /// <summary>
+    /// Identity
+    /// </summary>
+    public static IServiceCollection AddIdentityConfiguration(this IServiceCollection services)
+    {
+        services.AddIdentity<ApplicationUser, ApplicationRole>(x =>
+        {
+            x.Password.RequireDigit = true;
+            x.Password.RequiredLength = 8;
+            x.Password.RequireNonAlphanumeric = true;
+            x.Password.RequireUppercase = true;
+            x.Password.RequireLowercase = true;
+            x.User.RequireUniqueEmail = true;
+            x.Lockout.AllowedForNewUsers = true;
+            x.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            x.Lockout.MaxFailedAccessAttempts = 5;
+            x.SignIn.RequireConfirmedEmail = false;
+        })
+        .AddEntityFrameworkStores<AuthDbContext>()
+        .AddDefaultTokenProviders()
+        .AddRoles<ApplicationRole>()
+        .AddSignInManager();
+        // 이메일, 비밀번호 찾기 토큰 유효시간
+        services.Configure<DataProtectionTokenProviderOptions>(opt => opt.TokenLifespan = TimeSpan.FromHours(1));
         return services;
     }
 }
