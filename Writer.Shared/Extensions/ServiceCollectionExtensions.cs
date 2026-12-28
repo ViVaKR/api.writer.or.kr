@@ -1,5 +1,7 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -7,17 +9,32 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
+using StackExchange.Redis;
 using Writer.Core.Entities.Auth;
+using Writer.Core.Interfaces.Auth;
+using Writer.Core.Interfaces.Cache;
+using Writer.Core.Interfaces.Ollama;
 using Writer.Core.Options;
 using Writer.Core.Results;
+using Writer.Shared.Caching;
 using Writer.Shared.Constants;
 using Writer.Shared.Conventions;
 using Writer.Shared.Data;
 using Writer.Shared.Exceptions;
+using Writer.Shared.Middlewares;
+using Writer.Shared.Services;
+using Writer.Shared.Services.Auth;
+using Writer.Shared.Services.Cache;
+using Writer.Shared.Services.Log;
+using Writer.Shared.Services.Ollama;
 
 namespace Writer.Shared.Extensions;
 
@@ -192,7 +209,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Identity
+    /// 5. Identity
     /// </summary>
     public static IServiceCollection AddIdentityConfiguration(this IServiceCollection services)
     {
@@ -216,5 +233,201 @@ public static class ServiceCollectionExtensions
         // 이메일, 비밀번호 찾기 토큰 유효시간
         services.Configure<DataProtectionTokenProviderOptions>(opt => opt.TokenLifespan = TimeSpan.FromHours(1));
         return services;
+    }
+
+    /// <summary>
+    /// 6. Jwt Authentication
+    /// </summary>
+    public static IServiceCollection AddJwtAuthentication(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // 1. 등록된 설정 섹션을 바인딩하거나 직접 읽어서 가져오기
+        var jwtConfig = configuration.GetSection(JwtConfig.SectionName).Get<JwtConfig>()
+            ?? throw new InvalidOperationException("JwtConfig 설정이 존재하지 않습니다.");
+
+        // 2. 🔑 보안 키 복호화 (정확하게 옵션 클래스의 Key 명칭을 저격!)
+        var key = Encoding.UTF8.GetBytes(jwtConfig.Key ??
+            throw new InvalidOperationException("JwtConfig:Key 가 없습니다."));
+
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer(x =>
+        {
+            x.SaveToken = true;
+            x.RequireHttpsMetadata = false;
+            x.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtConfig.Issuer,
+                ValidateAudience = true,
+                ValidAudience = jwtConfig.Audience,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ClockSkew = TimeSpan.Zero,
+                IssuerSigningKey = new SymmetricSecurityKey(key),
+                ValidAlgorithms = [SecurityAlgorithms.HmacSha512],
+                NameClaimType = JwtRegisteredClaimNames.Sub,
+            };
+            x.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    var path = context.HttpContext.Request.Path;
+                    if (path.StartsWithSegments("/hubs")
+                        || path.StartsWithSegments("/ChatHub")
+                        || path.StartsWithSegments("/AiChatHub"))
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(accessToken))
+                            context.Token = accessToken;
+                    }
+                    return Task.CompletedTask;
+                },
+                OnAuthenticationFailed = context =>
+                {
+                    if (context.Exception is SecurityTokenException)
+                    {
+                        context.Response.Headers.Append("Token-Expired", "true");
+                    }
+                    return Task.CompletedTask;
+                }
+            };
+        });
+
+        return services;
+    }
+
+    /// <summary>
+    /// 7. Vector
+    /// </summary>
+    public static IServiceCollection AddAiServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        var ollama = configuration.GetSection(Ollama.SectionName).Get<Ollama>();
+
+        var ollamaUrl = ollama?.BaseUrl
+            ?? throw new InvalidOperationException("Ollama:BaseUrl 설정이 빠졌습니다.");
+
+        services.AddHttpClient<IOllamaService, OllamaService>(client =>
+        {
+            client.BaseAddress = new Uri(ollamaUrl);
+            client.Timeout = TimeSpan.FromMinutes(5);
+        });
+        return services;
+    }
+
+    /// <summary>
+    /// 8. Middleware
+    /// </summary>
+    public static IServiceCollection AddWriterMiddlewares(this IServiceCollection services)
+    {
+        services.AddSingleton<GlobalResponseMiddleware>(); // 상태 : 아바타 캐시
+        return services;
+    }
+
+    /// <summary>
+    /// 9. Business Logic
+    /// </summary>
+    public static IServiceCollection AddBusinessService(this IServiceCollection services)
+    {
+        // ================== [인증 및 코어 연합군] ==================
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IUserRoleService, UserRoleService>();
+        services.AddScoped<ITwoFactorService, TwoFactorService>();
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
+
+        // [이메일]
+
+        return services;
+    }
+    /// <summary>
+    /// 10. Database
+    /// </summary>
+    public static IServiceCollection AddDatabases(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(AppInfrastructure.DefaultConnection)
+            ?? throw new Exception("DefaultConnection string is missing!");
+
+        // 1. [Auth] 스키마
+        RegisterVivabmDbContext<AuthDbContext>(SchemaTypes.Auth);
+
+        // 2. [Public] 스키마
+        // RegisterVivabmDbContext<PublicDbContext>(SchemaTypes.Public);
+
+        // 3. [Log] 스키마
+        // RegisterVivabmDbContext<LogDbContext>(SchemaTypes.Log);
+
+        // 4. [Achive] 스키마
+
+        // 5. [Comment] 스키마
+
+        return services;
+
+        void RegisterVivabmDbContext<TContext>(string schema) where TContext : DbContext
+        {
+            services.AddDbContext<TContext>(x =>
+            {
+                x.UseNpgsql(connectionString, npg =>
+                {
+                    npg.MigrationsAssembly(AppInfrastructure.MigrationsAssembly);
+                    npg.UseNetTopologySuite();
+                    npg.UseVector();
+
+                    npg.MigrationsHistoryTable(AppInfrastructure.MigrationHistoryTable, schema);
+                }).UseSnakeCaseNamingConvention();
+            });
+        }
+
+    }
+
+
+    /// <summary>
+    /// 11. Redis
+    /// Redis 연결 1개를 모두가 공유한다.
+    ///  - IConnectionMultiplexer : 컨테이너가 수명 관리(종료 시 Dispose)
+    ///  - IDistributedCache      : 같은 연결을 재사용 (별도 연결 생성 방지)
+    ///  - HybridCache            : L1(파드 메모리) + L2(Redis), 스탬피드 방지, 태그 무효화
+    ///  - IRedisCacheService     : 기존 소비자(Auth/Scripture 등)를 위해 유지
+    /// </summary>
+    public static IServiceCollection AddRedisCaching(this IServiceCollection services, IConfiguration configuration)
+    {
+        var redisConn = configuration.GetConnectionString(AppInfrastructure.RedisConnection)
+                        ?? throw new InvalidOperationException("Redis connection string is missing!");
+
+        // 인스턴스 등록(AddSingleton(instance))은 컨테이너가 Dispose 하지 않는다 → 팩토리로 등록.
+        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConn));
+
+        // 키 접두사: 같은 Redis 를 다른 용도와 나눠 쓸 때 충돌 방지
+        services.AddStackExchangeRedisCache(options => options.InstanceName = "Vivabm:");
+
+        // 위에서 만든 멀티플렉서를 IDistributedCache 가 재사용하도록 연결 (.NET 8+)
+        services.AddOptions<RedisCacheOptions>()
+            .Configure<IConnectionMultiplexer>((options, mux) =>
+                options.ConnectionMultiplexerFactory = () => Task.FromResult(mux));
+
+        // HybridCache 는 등록된 IDistributedCache(Redis)를 자동으로 L2 로 사용한다.
+        services.AddHybridCache(options =>
+        {
+            // 기본 1MB 를 넘는 항목은 캐시되지 않는다. 목록 응답(본문 포함)을 고려해 상향.
+            options.MaximumPayloadBytes = 4 * 1024 * 1024;
+            options.DefaultEntryOptions = new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(5),
+                LocalCacheExpiration = TimeSpan.FromSeconds(30)
+            };
+        });
+        // 엔티티 단위 캐시 표준화(접두사/태그/TTL). HybridCache 위에서 동작한다.
+        services.AddSingleton<IEntityCacheFactory, EntityCacheFactory>();
+        services.AddSingleton<IRedisCacheService, RedisCacheService>();
+        return services;
+
     }
 }

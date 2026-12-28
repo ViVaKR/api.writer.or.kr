@@ -22,20 +22,24 @@ builder.Services.AddControllerServices();
 builder.Services.AddIdentityConfiguration();
 
 // *6. Jwt Authentication
+builder.Services.AddJwtAuthentication(builder.Configuration);
 
 // *7. Ai Vector
+builder.Services.AddAiServices(builder.Configuration);
 
 // *8. Middleware
+builder.Services.AddWriterMiddlewares();
 
 // *9. Business Logic
-// builder.Services.AddBusinessService();
+builder.Services.AddBusinessService();
 
 // *10. Database
+builder.Services.AddDatabases(builder.Configuration);
 
 // *11. Redis
+builder.Services.AddRedisCaching(builder.Configuration);
 
 // *12. VivaKR.Chat
-
 // [Test] : curl -k -x POST "https://api.vivabm.com/hubs/chat/negotiate?site=vivabm&negotiateVersion=1"
 builder.Services.AddVivaChat(options =>
 {
