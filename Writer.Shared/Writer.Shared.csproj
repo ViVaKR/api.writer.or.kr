@@ -1,9 +1,27 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
+  <PropertyGroup>
+      <UserSecretsId>f0e07bc9-2c84-4b0f-962a-14fb1ecad36f</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Writer.Core\Writer.Core.csproj" />
+    <ProjectReference Include="../Writer.Core/Writer.Core.csproj" />
   </ItemGroup>
 
-  <PropertyGroup> </PropertyGroup>
+    <ItemGroup>
+       <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="EFCore.NamingConventions" />
+        <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
+        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+        <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" />
+        <PackageReference Include="Pgvector.EntityFrameworkCore" />
+        <PackageReference Include="StackExchange.Redis" />
+    </ItemGroup>
+
+
 
 </Project>

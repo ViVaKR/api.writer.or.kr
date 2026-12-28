@@ -1,5 +1,9 @@
 ﻿  <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+      <UserSecretsId>f0e07bc9-2c84-4b0f-962a-14fb1ecad36f</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
