@@ -5,7 +5,7 @@ namespace Writer.Shared.Extensions;
 
 public static class DesignTimeExtensions
 {
-    public static DbContextOptionsBuilder<T> UseVivabmMigration<T>(
+    public static DbContextOptionsBuilder<T> UseDbMigration<T>(
         this DbContextOptionsBuilder<T> builder, string historySchema)
         where T : DbContext
     {

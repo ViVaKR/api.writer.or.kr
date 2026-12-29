@@ -9,7 +9,7 @@ dotnet ef migrations add InitAuth -p Writer.Migrations  -s Writer.Api -c Writer.
 dotnet ef database update -p Writer.Migrations -s Writer.Api -c Writer.Shared.Data.AuthDbContext
 
 # === [public] ===
-dotnet ef migrations add CreateFileData -p Writer.Migrations -s Writer.Api -c Writer.Shared.Data.PublicDbContext -o Data/Public
+dotnet ef migrations add InitPublic -p Writer.Migrations -s Writer.Api -c Writer.Shared.Data.PublicDbContext -o Data/Public
 
 dotnet ef database update -p Writer.Migrations -s Writer.Api -c PublicDbContext
 

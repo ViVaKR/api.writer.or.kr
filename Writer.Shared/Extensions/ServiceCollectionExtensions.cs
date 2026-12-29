@@ -26,6 +26,7 @@ using Writer.Core.Interfaces.Baduk;
 using Writer.Core.Interfaces.Cache;
 using Writer.Core.Interfaces.Log;
 using Writer.Core.Interfaces.Ollama;
+using Writer.Core.Interfaces.Public;
 using Writer.Core.Options;
 using Writer.Core.Results;
 using Writer.Shared.Caching;
@@ -39,6 +40,7 @@ using Writer.Shared.Services.Baduk;
 using Writer.Shared.Services.Cache;
 using Writer.Shared.Services.Log;
 using Writer.Shared.Services.Ollama;
+using Writer.Shared.Services.Public;
 
 namespace Writer.Shared.Extensions;
 
@@ -440,7 +442,6 @@ public static class ServiceCollectionExtensions
     {
         services.AddValidatorsFromAssemblyContaining<AuthService>();
 
-        // 🛡️ 1. [공통] 어떤 기지국이든 필수적으로 쓰는 기초 체력!
         // ================== [인증 및 코어 연합군] ==================
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
@@ -448,10 +449,24 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITwoFactorService, TwoFactorService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IFileValidationService, FileValidationService>();
+        services.AddScoped<IFileManagerService, FileManagerService>();
 
-        // [이메일]
+        // ================== [미디어/동영상 중화기 중대] ==================
+        services.AddScoped<IImageProcessorService, ImageProcessorService>();
+        services.AddScoped<IVideoProcessorService, VideoProcessorService>();
+        services.AddScoped<IFfmpegRunner, FfmpegRunner>();
+        services.AddSingleton<IVideoJobQueue, VideoJobQueue>();
+        services.AddHostedService<VideoProcessingWorker>();
+
+        // ================== [이메일] ==================
         services.AddScoped<ISendmailService, SendmailService>();
         services.AddScoped<ISendmailTemplateService, SendmailTemplateService>();
+
+
+        // ================== [일반 비즈니스로직] ==================
+        // ================== [댓글 서비스] =====================
+        // ================== [개별댓글 서비스] ==================
         return services;
     }
     /// <summary>
@@ -468,10 +483,10 @@ public static class ServiceCollectionExtensions
         RegisterVivabmDbContext<AuthDbContext>(SchemaTypes.Auth);
 
         // 2. [Public] 스키마
-        // RegisterVivabmDbContext<PublicDbContext>(SchemaTypes.Public);
+        RegisterVivabmDbContext<PublicDbContext>(SchemaTypes.Public);
 
         // 3. [Log] 스키마
-        // RegisterVivabmDbContext<LogDbContext>(SchemaTypes.Log);
+        RegisterVivabmDbContext<LogDbContext>(SchemaTypes.Log);
 
         // 4. [Achive] 스키마
 

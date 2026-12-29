@@ -1,0 +1,125 @@
+# ==========================================
+# writer.or.kr API (api.writer.or.kr)
+#   비밀 값은 Secret 에서만 주입
+#     writer-db-secret  : WRITER_PASSWORD
+#     writer-app-secret : JwtConfig__Key, Baduk__ApiKey, EmailConfig__Password
+#   바둑 AI 는 M1 macOS 의 중계 서비스를 호출한다 (Ollama 와 같은 방식)
+# ==========================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: writer
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: writer-api-storage-pvc
+  namespace: writer
+spec:
+  accessModes: ['ReadWriteOnce']
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: writer-api-deploy
+  namespace: writer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: writer-api
+  template:
+    metadata:
+      labels:
+        app: writer-api
+    spec:
+      securityContext:
+        fsGroup: 1654
+      containers:
+        - name: writer-api-container
+          image: kimbumjun/writer-api:__TAG__
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1654
+            capabilities:
+              drop: ['ALL']
+            seccompProfile:
+              type: RuntimeDefault
+          # JwtConfig__Key, Baduk__ApiKey, EmailConfig__Password
+          envFrom:
+            - secretRef:
+                name: writer-app-secret
+          env:
+            # DB_PASSWORD 는 $(DB_PASSWORD) 를 쓰는 항목보다 위에 있어야 치환된다
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: writer-db-secret
+                  key: WRITER_PASSWORD
+            - name: ConnectionStrings__DefaultConnection
+              value: 'Host=postgres-svc.vivabm-data.svc.cluster.local;Port=5432;Database=writer;Username=writer;Password=$(DB_PASSWORD);SSL Mode=Prefer;Trust Server Certificate=true;Pooling=true;Maximum Pool Size=50;'
+            - name: ConnectionStrings__RedisConnection
+              value: 'writer-redis-svc:6379,abortConnect=false'
+            - name: ASPNETCORE_ENVIRONMENT
+              value: 'Production'
+            - name: ASPNETCORE_HTTP_PORTS
+              value: '8080'
+            - name: Cors__Origins__0
+              value: 'https://writer.or.kr'
+            - name: FileStorage__BasePath
+              value: '/app/Storage'
+            # --- 바둑 AI (KataGo 중계, M1) ---
+            - name: Baduk__BaseUrl
+              value: 'http://192.168.0.8:5077'
+            - name: Baduk__TimeoutSeconds
+              value: '60'
+          resources:
+            requests:
+              memory: '128Mi'
+              cpu: '100m'
+            limits:
+              memory: '1Gi'
+              cpu: '1000m'
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: api-storage
+              mountPath: /app/Storage
+      volumes:
+        - name: api-storage
+          persistentVolumeClaim:
+            claimName: writer-api-storage-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: writer-api-svc
+  namespace: writer
+spec:
+  type: NodePort
+  selector:
+    app: writer-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 31400

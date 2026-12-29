@@ -479,11 +479,6 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-
 docs/
 .vscode/
-scripts/
 backup/
-sql/
-publish.ps1
-k8s/
