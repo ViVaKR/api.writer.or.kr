@@ -42,11 +42,12 @@ builder.Services.AddDatabases(builder.Configuration);
 builder.Services.AddRedisCaching(builder.Configuration);
 
 // *12. VivaKR.Chat
-// [Test] : curl -k -x POST "https://api.writer.com/hubs/chat/negotiate?site=vivabm&negotiateVersion=1"
+// [Test] : curl -k -x POST "https://api.vivabm.com/hubs/chat/negotiate?site=vivabm&negotiateVersion=1"
 builder.Services.AddVivaChat(options =>
 {
     options.HubPath = "/hubs/chat";
     options.DefaultSiteId = "writer";
+    options.AllowedSites = ["vivabm"];
     options.MaxMessageLength = 8_000;
     options.HistoryOnJoin = 50;
 });
@@ -66,6 +67,10 @@ app.UseMiddleware<GlobalResponseMiddleware>();
 app.UseExceptionHandler();
 app.UseRouting();
 app.UseCors(AppInfrastructure.CorsPolicy);
+
+// VivaKR.Chat 2
+app.MapVivaChat();
+
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
