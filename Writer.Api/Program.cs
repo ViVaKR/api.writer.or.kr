@@ -47,7 +47,7 @@ builder.Services.AddVivaChat(options =>
 {
     options.HubPath = "/hubs/chat";
     options.DefaultSiteId = "writer";
-    options.AllowedSites = ["vivabm"];
+    options.AllowedSites = ["writer"];
     options.MaxMessageLength = 8_000;
     options.HistoryOnJoin = 50;
 });
