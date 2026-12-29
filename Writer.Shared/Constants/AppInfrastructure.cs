@@ -9,6 +9,7 @@ public static class AppInfrastructure
     public const string RedisConnection = "RedisConnection";
     public const string MigrationHistoryTable = "ef_migrations_history";
     public const string CorsPolicy = "CorsPolicy";
+    public const string BadukRateLimit = "baduk";
     public const string SecurityStamp = "security_stamp";
     public const string TrustedDeviceKey = "trusted_device_key";
     public const string TrustedDeviceExpiry = "trusted_device_expiry";

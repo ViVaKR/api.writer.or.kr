@@ -21,11 +21,11 @@ public static class DataProtectionExtensions
             .AddDataProtection()
             .SetApplicationName(applicationName)
             // 🌟 로컬 파일이 아닌, 중앙 집중형 Redis에 키를 저장하여 다중 파드 완벽 공유!
-            .PersistKeysToStackExchangeRedis(redis, "buddham:data-protection:keys");
+            .PersistKeysToStackExchangeRedis(redis, "writer:data-protection:keys");
     }
 
     /// <summary>
-    /// 분산 환경을 고려한 Buddham 데이터 보호 시스템 구축
+    /// 분산 환경을 고려한 Writer 데이터 보호 시스템 구축
     /// </summary>
     public static IDataProtectionBuilder AddDataProtections(this IServiceCollection services, string applicationName)
     {

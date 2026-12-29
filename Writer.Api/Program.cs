@@ -1,5 +1,7 @@
 using Viva.Chat;
+using Writer.Shared.Constants;
 using Writer.Shared.Extensions;
+using Writer.Shared.Middlewares;
 
 // ==============================================================
 // 1반: [빌드업 및 선수단 등록 센터] (var app = builder.Build(); 윗부분)
@@ -49,11 +51,24 @@ builder.Services.AddVivaChat(options =>
     options.HistoryOnJoin = 50;
 });
 
+// *13. Baduk (KataGo)
+builder.Services.AddBadukServices(builder.Configuration);
+
 builder.Services.AddControllers();
 
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+// 순서가 중요: 접속자 IP 복원 → 오류 처리 → 라우팅 → CORS → 인증 → 처리율 제한 → 권한
+app.UseForwardedHeaders();
+app.UseMiddleware<GlobalResponseMiddleware>();
+app.UseExceptionHandler();
+app.UseRouting();
+app.UseCors(AppInfrastructure.CorsPolicy);
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/healthz");

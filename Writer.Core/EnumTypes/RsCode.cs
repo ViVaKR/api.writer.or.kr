@@ -59,6 +59,18 @@ public enum RsCode
     // 3. 422 추가
     UnprocessableEntity = 422,
 
+    /// <summary> 요청 과다 (429) </summary>
+    TooManyRequests = 429,
+
     /// <summary> 서버오류 (500) </summary>
-    Error = 500
+    Error = 500,
+
+    /// <summary> 뒤 서버의 응답 오류 (502) </summary>
+    BadGateway = 502,
+
+    /// <summary> 뒤 서버에 연결 불가 (503) </summary>
+    ServiceUnavailable = 503,
+
+    /// <summary> 뒤 서버 시간 초과 (504) </summary>
+    GatewayTimeout = 504
 }

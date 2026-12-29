@@ -3,6 +3,12 @@
 버전은 `v108.MINOR.PATCH` 형식을 씁니다. 108은 고정입니다.
 
 ## [Unreleased]
+### Added
+- 바둑 형세 판단 중계 `POST /baduk/analyze` (익명 허용, IP별 분당 12회)
+
+### Fixed
+- CORS, 처리율 제한, Forwarded Headers, 오류 처리를 파이프라인에 연결
+
 ### 예정
 - CORS, DB 마이그레이션, Identity·JWT, 이메일
 - M1 바둑 중계(KataGo) 연동

@@ -16,10 +16,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 using Writer.Core.Entities.Auth;
 using Writer.Core.Interfaces.Auth;
+using Writer.Core.Interfaces.Baduk;
 using Writer.Core.Interfaces.Cache;
 using Writer.Core.Interfaces.Ollama;
 using Writer.Core.Options;
@@ -32,6 +34,7 @@ using Writer.Shared.Exceptions;
 using Writer.Shared.Middlewares;
 using Writer.Shared.Services;
 using Writer.Shared.Services.Auth;
+using Writer.Shared.Services.Baduk;
 using Writer.Shared.Services.Cache;
 using Writer.Shared.Services.Log;
 using Writer.Shared.Services.Ollama;
@@ -169,6 +172,15 @@ public static class ServiceCollectionExtensions
                 {
                     Window = TimeSpan.FromMinutes(1),
                     PermitLimit = 3,
+                    QueueLimit = 0
+                }
+            ));
+            options.AddPolicy(AppInfrastructure.BadukRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 12,
                     QueueLimit = 0
                 }
             ));
@@ -316,6 +328,26 @@ public static class ServiceCollectionExtensions
         {
             client.BaseAddress = new Uri(ollamaUrl);
             client.Timeout = TimeSpan.FromMinutes(5);
+        });
+        return services;
+    }
+
+    /// <summary>
+    /// 바둑 KataGo 중계 (M1 baduk-bridge)
+    /// </summary>
+    public static IServiceCollection AddBadukServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<BadukConfig>()
+            .Bind(configuration.GetSection(BadukConfig.SectionName))
+            .Validate(x => Uri.TryCreate(x.BaseUrl, UriKind.Absolute, out _), "Baduk:BaseUrl 은 절대 주소여야 합니다.")
+            .Validate(x => x.TimeoutSeconds is > 0 and <= 300, "Baduk:TimeoutSeconds 는 1 ~ 300 이어야 합니다.")
+            .ValidateOnStart();
+
+        services.AddHttpClient<IBadukService, BadukService>((provider, client) =>
+        {
+            var config = provider.GetRequiredService<IOptions<BadukConfig>>().Value;
+            client.BaseAddress = new Uri(config.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds);
         });
         return services;
     }
