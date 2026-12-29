@@ -1,6 +1,65 @@
+using Writer.Core.Common.Queries;
+using Writer.Core.Common.Results;
+using Writer.Core.Results;
+
 namespace Writer.Core.Interfaces.Auth;
 
-public class IBaseService
+public interface IBaseService<TId, TRequest, TResponse> where TId : IEquatable<TId>
 {
+    /// <summary>
+    /// 전체 목록조회
+    /// </summary>
+    Task<Result<IEnumerable<TResponse>>> GetAsync(CancellationToken ct = default);
+
+    // ══════════════════════════════════════════
+    // ✏️ CRUD
+    // ══════════════════════════════════════════
+
+    /// <summary>
+    /// 생성
+    /// </summary>
+    Task<Result> CreateAsync(TRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// 수정
+    /// </summary>
+    Task<Result> UpdateAsync(TId id, TRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// 삭제
+    /// </summary>
+    Task<Result> DeleteAsync(TId id, CancellationToken ct = default);
 }
 
+// ── 무한 스크롤/피드형 목록이 필요한 곳만 ──
+public interface ICursorQueryable<TResponse>
+{
+    Task<CursorPagedResult<TResponse>> GetCursorListAsync(CursorPagedQuery query, CancellationToken ct);
+}
+
+// ── 관리자 페이지네이션(페이지 번호)이 필요한 곳만 ──
+public interface IOffsetQueryable<TResponse>
+{
+    Task<OffsetPagedResult<TResponse>> GetOffsetListAsync(OffsetPagedQuery query, CancellationToken ct);
+}
+
+// ── Embedding 컬럼을 실제로 가진 엔티티만 ──
+public interface ISemanticQueryable<TResponse>
+{
+    Task<CursorPagedResult<TResponse>> GetSemanticListAsync(SemanticSearchQuery query, CancellationToken ct);
+}
+
+// ── 유저 조회가 필요한 곳만 (지난번 것) ──
+public interface IUserQueryableService<TId, TResponse> where TId : IEquatable<TId>
+{
+    Task<Result<TResponse>> GetUserInfoByAdminAsync(TId id);
+    Task<Result<TResponse>> GetUserInfoAsync(TId userId);
+}
+
+public interface IDetailQueryableService<TId, TResponse> where TId : IEquatable<TId>
+{
+    /// <summary>
+    /// 단건 조회
+    /// </summary>
+    Task<Result<TResponse>> GetByIdAsync(TId id, CancellationToken ct = default);
+}

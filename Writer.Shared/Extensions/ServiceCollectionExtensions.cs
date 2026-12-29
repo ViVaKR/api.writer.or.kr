@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Threading.RateLimiting;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -139,8 +140,10 @@ public static class ServiceCollectionExtensions
         services.AddExceptionHandler<GlobalExceptionHandler>(); // 전역 예외 처리
         services.AddProblemDetails(); // 표준 오류 응답 지원
         services.AddHealthChecks(); // 상태 확인
+
         services.AddHttpClient(); // 외부 HTTP 통신 가반
         services.AddHttpContextAccessor(); // 현재 HTTP 요청 정보 접근
+
         services.AddCors();
         services.AddOptions<CorsOptions>()
             .Configure<IHostEnvironment>((cors, env) =>
@@ -162,10 +165,46 @@ public static class ServiceCollectionExtensions
                     .SetPreflightMaxAge(TimeSpan.FromHours(2)));
             });
 
+        // Form Options
+        services.Configure<FormOptions>(options =>
+        {
+            options.MultipartBodyLengthLimit = UploadSize.Video; // 1GB //  1_073_741_824;
+            // form-data 의 테스트 필드 최대 길이
+            // filename, description, JSON metadata
+            // 텍스트 필드는 보통 몇 KB 수준
+            // 너무 크면 suface 공격 증가
+            options.ValueLengthLimit = 1024 * 1024;
+
+            // 각 파트의 헤더 길이 제한
+            // 기본값 보다 살짝 여유
+            // 긴 filename, metadata 대응
+            // Content-Disposition: form-data; name="file"; filename="aaaa..."
+            options.MultipartHeadersLengthLimit = 32 * 1024;
+
+            // (핵심) 초과하면 디스크로 스풀링 (임시 파일)
+            // 대용량 업로드 성능/안정성에 직결
+            // 여러 명 동시에 업로드 가능성 있음
+            // 2MG ~4MB 가 안정적
+            options.MemoryBufferThreshold = 2 * 1024 * 1024;
+        });
+
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor |
+                ForwardedHeaders.XForwardedProto;
+
+            options.ForwardLimit = 1;
+
+            // Nginx 프록시 네트워크
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("192.168.0.0/24"));
+        });
+
         // 처리율 제한 (Rate Limiting)
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
             options.AddPolicy("email", httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new FixedWindowRateLimiterOptions
@@ -175,6 +214,18 @@ public static class ServiceCollectionExtensions
                     QueueLimit = 0
                 }
             ));
+
+            // 로그인 / 2단계 인증 / 복구 코드 로그인: IP 당 1분에 10회
+            // ※ Connection.RemoteIpAddress 는 UseForwardedHeaders() 가 먼저 실행되어야 실제 클라이언트 IP 가 된다.
+            options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 10,
+                    QueueLimit = 0
+                }));
+
             options.AddPolicy(AppInfrastructure.BadukRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new FixedWindowRateLimiterOptions
@@ -184,7 +235,28 @@ public static class ServiceCollectionExtensions
                     QueueLimit = 0
                 }
             ));
+            // 제한에 걸렸을 때의 응답.
+            // 기본값은 본문이 없는 429 라서 프론트에 "Default 오류 (429)" 로만 보인다.
+            // 기존 Result 응답과 같은 필드명(camelCase)으로 내려서 화면이 message 를 그대로 보여줄 수 있게 한다.
+            options.OnRejected = async (context, ct) =>
+            {
+                var response = context.HttpContext.Response;
+                response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+                // 언제 다시 시도할 수 있는지 (초). 클라이언트/프록시가 참고할 수 있다.
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+
+                await response.WriteAsJsonAsync(new
+                {
+                    content = (object?)null,
+                    isSuccess = false,
+                    message = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+                    code = StatusCodes.Status429TooManyRequests
+                }, ct);
+            };
         });
+
         return services;
     }
 
@@ -366,6 +438,9 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddBusinessService(this IServiceCollection services)
     {
+        services.AddValidatorsFromAssemblyContaining<AuthService>();
+
+        // 🛡️ 1. [공통] 어떤 기지국이든 필수적으로 쓰는 기초 체력!
         // ================== [인증 및 코어 연합군] ==================
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
@@ -375,7 +450,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuditLogService, AuditLogService>();
 
         // [이메일]
-
+        services.AddScoped<ISendmailService, SendmailService>();
+        services.AddScoped<ISendmailTemplateService, SendmailTemplateService>();
         return services;
     }
     /// <summary>
