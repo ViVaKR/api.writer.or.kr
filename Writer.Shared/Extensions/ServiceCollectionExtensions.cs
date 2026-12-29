@@ -228,6 +228,15 @@ public static class ServiceCollectionExtensions
                     QueueLimit = 0
                 }));
 
+            options.AddPolicy(AppInfrastructure.BadukMoveRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 60,
+                    QueueLimit = 0
+                }
+            ));
             options.AddPolicy(AppInfrastructure.BadukRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new FixedWindowRateLimiterOptions

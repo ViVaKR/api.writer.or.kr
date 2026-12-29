@@ -8,7 +8,7 @@
 - 응답: scoreLead, winrate(흑 기준), best, ownership(361개, A19부터 행 순서)
 - 오류: 400 잘못된 수, 401 키, 429 혼잡, 504 시간 초과
 - 로그인: 프론트에 로그인 화면이 생기기 전까지 익명 허용 + IP별 분당 12회
-- 상태 (2026-12-29): 중계 코드 작성, 빌드·배포 확인 전. 다음은 프론트의 `/kata` 를 이 API 로 교체
+- 상태 (2026-12-30): 형세 판단 운영 중, M1 중계는 launchd. AI 대국 `POST /baduk/move` 추가(IP별 분당 60회), 빌드·배포 확인 전
 - 프론트 저장소: https://github.com/ViVaKR/writer.or.kr (지금은 개발용 /kata 프록시)
 
 ## 함께 일하는 방식
@@ -36,21 +36,7 @@ Buddham 솔루션을 참조해 복사해 온 초기 상태이며, 기능은 하�
 - 도메인은 `writer.or.kr` (`co.kr` 아님).
 - 설정 구역 이름은 `JwtConfig`, `EmailConfig`.
 
-## 현재 상태 (2026-12-28)
-완료: 첫 배포(v108.0.1, 1/1 Running), 노드에서 `/healthz` 200,
-writer DB의 확장(vector, postgis)과 기본 권한 확인.
-
-`Program.cs`는 뼈대: DataProtection(Redis), Controllers, HealthChecks.
-
 ## 다음 할 일
-1. nginx 적용 후 `https://api.writer.or.kr/healthz` 확인
-2. CORS 추가 (`https://writer.or.kr`)
-3. DB 연결과 첫 마이그레이션
-4. Identity, JWT, 이메일 (`IOptions` 바인딩)
-5. `BadukController` 연동, 인증 전에는 nginx 요청 제한
-6. baduk-bridge를 M1에서 `launchd`로 상시 실행
-
-## 확인이 필요한 것
-- `writer-grants.sql`(DB·public 스키마 권한)을 실행했는지
-- nginx 설정을 서버에 반영했는지
-- `[Authorize]` 없이 `/Baduk/`를 공개하지 않았는지
+1. `AuthController` (가입, 로그인, 토큰 갱신)
+2. `SeedRunAsync` 호출 여부 확인
+3. 동영상 처리를 쓸 때 Dockerfile 에 `ffmpeg` 추가

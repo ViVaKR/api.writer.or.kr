@@ -18,4 +18,12 @@ public class BadukController(IBadukService badukService) : ControllerBase
     [RequestSizeLimit(16 * 1024)]
     public async Task<ActionResult<BadukAnalysis>> Analyze(BadukAnalyzeRequest request, CancellationToken ct)
         => await badukService.AnalyzeAsync(request, ct);
+
+    // AI 대국은 한 수마다 부르므로 제한을 따로 둔다.
+    [HttpPost("move")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AppInfrastructure.BadukMoveRateLimit)]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<ActionResult<BadukMove>> Move(BadukMoveRequest request, CancellationToken ct)
+        => await badukService.MoveAsync(request, ct);
 }

@@ -3,6 +3,8 @@
 버전은 `v108.MINOR.PATCH` 형식을 씁니다. 108은 고정입니다.
 
 ## [Unreleased]
+
+- 바둑 AI 대국 `POST /baduk/move` (사람 흉내 급수, IP별 분당 60회)
 ### Added
 - 바둑 형세 판단 중계 `POST /baduk/analyze` (익명 허용, IP별 분당 12회)
 
