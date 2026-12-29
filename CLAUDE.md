@@ -1,5 +1,15 @@
 # CLAUDE.md — 작업 인수인계
 
+## 다음 작업: 바둑 KataGo 중계
+- 흐름: Angular -> POST /baduk/analyze (이 API) -> M1 baduk-bridge -> KataGo
+- 설정: Baduk:BaseUrl, Baduk:ApiKey, Baduk:TimeoutSeconds
+- 중계 API: GET /health, POST /analyze, 헤더 X-Api-Key
+- 요청: { "moves": [["B","Q16"],["W","D4"]], "komi": 6.5 }
+- 응답: scoreLead, winrate(흑 기준), best, ownership(361개, A19부터 행 순서)
+- 오류: 400 잘못된 수, 401 키, 429 혼잡, 504 시간 초과
+- 결정할 것: 분석에 로그인을 요구할지 (프론트에 로그인 화면이 아직 없음)
+- 프론트 저장소: https://github.com/ViVaKR/writer.or.kr (지금은 개발용 /kata 프록시)
+
 ## 함께 일하는 방식
 - 한국어로 답한다. 호칭은 "법우님", 유쾌하되 정확하게.
 - 확인한 것과 짐작한 것을 구분해서 말한다.

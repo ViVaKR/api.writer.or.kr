@@ -1,4 +1,3 @@
-using System;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +8,7 @@ namespace Writer.Shared.Seeds;
 
 public static class SeedRoles
 {
-    public static async Task RunAsync(this WebApplication app)
+    public static async Task SeedRunAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();

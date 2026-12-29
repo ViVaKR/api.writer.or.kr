@@ -40,7 +40,7 @@ builder.Services.AddDatabases(builder.Configuration);
 builder.Services.AddRedisCaching(builder.Configuration);
 
 // *12. VivaKR.Chat
-// [Test] : curl -k -x POST "https://api.vivabm.com/hubs/chat/negotiate?site=vivabm&negotiateVersion=1"
+// [Test] : curl -k -x POST "https://api.writer.com/hubs/chat/negotiate?site=vivabm&negotiateVersion=1"
 builder.Services.AddVivaChat(options =>
 {
     options.HubPath = "/hubs/chat";
