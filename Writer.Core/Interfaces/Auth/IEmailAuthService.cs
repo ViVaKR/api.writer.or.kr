@@ -9,7 +9,7 @@ public interface IEmailAuthService
 
     Task<Result> ConfirmEmailAsync(EmailSchema.ConfirmEmailRequest dto);
 
-    Task<Result<EmailSchema.IdentityResponse>> ForgotPasswordAsync(EmailSchema.ForgotPasswordRequest dto);
+    Task<Result> ForgotPasswordAsync(EmailSchema.ForgotPasswordRequest dto);
 
     Task<bool> SendTestEmailAsync(string email);
 }

@@ -1,17 +1,24 @@
+using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Writer.Core.Entities.Auth;
 using Writer.Core.EnumTypes;
 using Writer.Core.Interfaces.Auth;
+using Writer.Core.Options;
 using Writer.Core.Results;
 using Writer.Core.Schemas;
+using Writer.Shared.Extensions;
 
 namespace Writer.Shared.Services.Auth;
 
 public class EmailAuthService(
     ISendmailService sendmailService,
-    UserManager<ApplicationUser> userManager
+    UserManager<ApplicationUser> userManager,
+    IOptions<WebConfig> webConfig,
+    ILogger<EmailAuthService> logger
 ) : IEmailAuthService
 {
     public async Task<Result> ConfirmEmailAsync(EmailSchema.ConfirmEmailRequest dto)
@@ -34,45 +41,42 @@ public class EmailAuthService(
 
             return Result.Success("이메일 인증이 성공적으로 완료되었습니다.");
         }
-        catch (Exception ex)
+        catch (FormatException)
         {
-            return Result.Failure(RsCode.Error, $"인증 처리 중 오류가 발생했습니다. 다시 시도해 주세요.\n{ex.Message}");
+            return Result.Failure(RsCode.BadRequest, "인증 토큰이 유효하지 않거나 만료되었습니다.");
         }
     }
 
     /// <summary>
-    /// 비밀번호 분실신고처
+    /// 비밀번호 분실신고처. 가입 여부와 상관없이 같은 응답을 돌려준다.
     /// </summary>
-    public async Task<Result<EmailSchema.IdentityResponse>> ForgotPasswordAsync(EmailSchema.ForgotPasswordRequest dto)
+    public async Task<Result> ForgotPasswordAsync(EmailSchema.ForgotPasswordRequest dto)
     {
         var user = await userManager.FindByEmailAsync(dto.Email);
-        if (user != null && await userManager.IsEmailConfirmedAsync(user))
+        if (user is { IsActive: true } && await userManager.IsEmailConfirmedAsync(user))
         {
             var token = await userManager.GeneratePasswordResetTokenAsync(user);
             var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-            var b = new UriBuilder(dto.ReplyUrl.Trim())
-            {
-                Query = $"email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}"
-            };
-            var resetLink = b.ToString();
-            var message = BuildVerifyEmailHtml(resetLink, user.FullName);
-            await sendmailService.SendmailAsync(user.Email!, "비밀번호 재설정 안내", message);
-            var successPayload = EmailSchema.IdentityResponse.Success(
-                $"{user.Email} 로 재설정 링크를 전송하였습니다.",
-                user.Pseudonym);
-
-            return Result<EmailSchema.IdentityResponse>.Success(successPayload, "이메일이 발송되었습니다.");
+            var resetLink = webConfig.Value.ResetPasswordLink(user.Email!, encodedToken);
+            var message = BuildVerifyEmailHtml(resetLink, user.FullName ?? user.Pseudonym);
+            await TrySendAsync(user.Email!, "비밀번호 재설정 안내", message);
         }
 
-        var fakePayload = EmailSchema.IdentityResponse.Success(
-            $"{dto.Email} 로 비밀번호 재설정 링크를 전송하였습니다.",
-            user?.Pseudonym ?? "사용자");
-
-        return Result<EmailSchema.IdentityResponse>.Success(
-            fakePayload,
-            "비밀번호 재설정 링크가 발송되었습니다. 이메일을 확인해주세요.");
+        return Result.Success("가입되어 있고 인증된 메일이라면 재설정 링크를 보냈습니다. 메일함을 확인해 주세요.");
     }
 
+    // 발송 실패가 500 으로 나가면 가입된 메일인지 드러나므로 기록만 남긴다.
+    private async Task TrySendAsync(string to, string subject, string body)
+    {
+        try
+        {
+            await sendmailService.SendmailAsync(to, subject, body);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "메일 발송 실패: {Subject}", subject);
+        }
+    }
 
     public async Task<bool> SendTestEmailAsync(string email)
     {
@@ -88,18 +92,18 @@ public class EmailAuthService(
     {
         var user = await userManager.FindByEmailAsync(dto.Email);
 
+        const string sent = "인증이 필요한 메일이라면 인증 링크를 보냈습니다. 메일함을 확인해 주세요.";
+
         if (user is null || user.EmailConfirmed)
-            return Result.Success("이메일 인증 메일이 발송되었습니다. (Security Masking)");
+            return Result.Success(sent);
 
         var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
         var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        var confirmationLink = $"{dto.ReplyUrl}?email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}";
+        var confirmationLink = webConfig.Value.ConfirmEmailLink(user.Email!, encodedToken);
         var mailBody = BuildConfirmationEmailHtml(confirmationLink);
-        await sendmailService.SendmailAsync(
-            user.Email!,
-            "[vivabm.com] 이메일 인증을 완료해주세요", mailBody);
+        await TrySendAsync(user.Email!, "[writer.or.kr] 이메일 인증을 완료해주세요", mailBody);
 
-        return Result.Success("이메일 인증 메일이 발송되었습니다. 이메일을 확인해주세요.");
+        return Result.Success(sent);
     }
 
     /// <summary>
@@ -160,7 +164,7 @@ public class EmailAuthService(
 
          <div style="padding:2.5rem 2rem;">
          <p style="font-size:14px;color:#888780;margin:0 0 4px;">안녕하세요,</p>
-         <p style="font-size:20px;font-weight:500;color:#2C2C2A;margin:0 0 1.5rem;">{fullName} 님</p>
+         <p style="font-size:20px;font-weight:500;color:#2C2C2A;margin:0 0 1.5rem;">{WebUtility.HtmlEncode(fullName)} 님</p>
 
          <div style="border-left:3px solid #FAC775;padding-left:1rem;margin-bottom:2rem;">
          <p style="font-size:14px;color:#5F5E5A;margin:0;line-height:1.8;">

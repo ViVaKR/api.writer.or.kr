@@ -16,7 +16,7 @@ partial class AuthDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228205427_InitAuth";
+    public override string LastMigrationId => "20261230215859_IdentityProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -285,7 +285,6 @@ partial class AuthDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("email_confirmed");
 
                 b.Property<string>("FullName")
-                    .IsRequired()
                     .HasMaxLength(256)
                     .HasColumnType("text")
                     .HasColumnName("full_name");
@@ -337,6 +336,10 @@ partial class AuthDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
+                b.Property<DateTime?>("PrivacyAgreedAt")
+                    .HasColumnType("timestamptz")
+                    .HasColumnName("privacy_agreed_at");
+
                 b.Property<string>("Provider")
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(20)
@@ -365,6 +368,10 @@ partial class AuthDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("text")
                     .HasColumnName("security_stamp");
+
+                b.Property<DateTime?>("TermsAgreedAt")
+                    .HasColumnType("timestamptz")
+                    .HasColumnName("terms_agreed_at");
 
                 b.Property<string>("TimeZone")
                     .IsRequired()

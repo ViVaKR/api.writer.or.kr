@@ -14,6 +14,9 @@ public class PublicDbContext(DbContextOptions<PublicDbContext> options) : DbCont
     /// </summary>
     public DbSet<FileData> FileDatas => Set<FileData>();
 
+    public DbSet<BadukProfile> BadukProfiles => Set<BadukProfile>();
+    public DbSet<BadukGame> BadukGames => Set<BadukGame>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

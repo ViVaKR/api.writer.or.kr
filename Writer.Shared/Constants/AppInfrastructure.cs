@@ -12,8 +12,8 @@ public static class AppInfrastructure
     public const string BadukRateLimit = "baduk";
     public const string BadukMoveRateLimit = "baduk-move";
     public const string SecurityStamp = "security_stamp";
-    public const string TrustedDeviceKey = "trusted_device_key";
-    public const string TrustedDeviceExpiry = "trusted_device_expiry";
+    public const string AuthRateLimit = "auth";
+    public const string EmailRateLimit = "email";
     public const int EmbeddingDimensions = 1024;
     public const int EmbeddingContentChars = 500;
     public const int MaxTitleLength = 500;

@@ -2,7 +2,8 @@ namespace Writer.Core.Schemas;
 
 public static class AuthSchema
 {
-    public record SignUp(string FullName, string Pseudonym, string Email, string Password);
+    public record SignUp(string Email, string Pseudonym, string Password,
+        bool AgreeTerms, bool AgreePrivacy, string? FullName = null);
     public record SignIn(string Email, string Password, string? DeviceFingerprint, string? IpAddress);
     public record CheckPassword(string Password);
     public record UpdateUser(string? FullName, string? Pseudonym, string? Avatar, string? Introduction,
@@ -17,14 +18,13 @@ public static class AuthSchema
     public record UserDetail
     {
         public Guid Id { get; init; }
-        public required string FullName { get; init; }
+        public string? FullName { get; init; }
         public required string Pseudonym { get; init; }
         public required string Email { get; init; }
         public bool EmailConfirmed { get; init; }
         public int AccessFailedCount { get; init; }
         public bool TwoFactorEnabled { get; init; }
         public string? Avatar { get; init; }
-        public string? TrustedDeviceKey { get; set; }
         public string? Provider { get; init; }
         public DateTime CreatedAt { get; init; }
         public DateTime? UpdatedAt { get; init; }
@@ -53,7 +53,7 @@ public static class AuthSchema
 
     public record DeleteAccountByAdmin(Guid UserId);
 
-    public record TokenRefresh(string AccessToken, string RefreshToken);
+    public record TokenRefresh(string RefreshToken);
 
     public record Identity
     {

@@ -16,7 +16,7 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229153427_InitPublic";
+    public override string LastMigrationId => "20261230215937_AddBaduk";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -32,6 +32,115 @@ partial class PublicDbContextModelSnapshot : ModelSnapshot
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Writer.Core.Entities.Public.BadukGame", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamptz")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<decimal>("Komi")
+                    .HasPrecision(4, 1)
+                    .HasColumnType("numeric(4,1)")
+                    .HasColumnName("komi");
+
+                b.Property<int>("MoveCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("move_count");
+
+                b.Property<string>("MyColor")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("my_color");
+
+                b.Property<string>("OpponentLevel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("opponent_level");
+
+                b.Property<string>("Result")
+                    .HasColumnType("text")
+                    .HasColumnName("result");
+
+                b.Property<string>("Sgf")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("sgf");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamptz")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_baduk_games");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .HasDatabaseName("ix_baduk_games_user_id_created_at");
+
+                b.ToTable("baduk_games", "public", t =>
+                    {
+                        t.HasCheckConstraint("ck_baduk_games_my_color", "my_color IN ('B', 'W')");
+
+                        t.HasCheckConstraint("ck_baduk_games_status", "status IN ('playing', 'finished')");
+                    });
+            });
+
+        modelBuilder.Entity("Writer.Core.Entities.Public.BadukProfile", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("DeclaredRank")
+                    .HasColumnType("text")
+                    .HasColumnName("declared_rank");
+
+                b.Property<string>("PreferredColor")
+                    .HasColumnType("text")
+                    .HasColumnName("preferred_color");
+
+                b.Property<string>("PreferredLevel")
+                    .HasColumnType("text")
+                    .HasColumnName("preferred_level");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamptz")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.HasKey("UserId")
+                    .HasName("pk_baduk_profiles");
+
+                b.ToTable("baduk_profiles", "public", t =>
+                    {
+                        t.HasCheckConstraint("ck_baduk_profiles_declared_rank", "declared_rank ~ '^(([1-9]|1[0-8])k|[1-9]d)$'");
+
+                        t.HasCheckConstraint("ck_baduk_profiles_preferred_color", "preferred_color IN ('B', 'W')");
+
+                        t.HasCheckConstraint("ck_baduk_profiles_preferred_level", "preferred_level ~ '^(([1-9]|1[0-9]|20)k|[1-9]d)$'");
+                    });
+            });
 
         modelBuilder.Entity("Writer.Core.Entities.Public.FileData", b =>
             {

@@ -5,6 +5,8 @@ public class TableNames
     // Public
     public const string FileDatas = "file_datas";
     public const string Demos = "demos";
+    public const string BadukProfiles = "baduk_profiles";
+    public const string BadukGames = "baduk_games";
 
     // Auth
     public const string Users = "users";

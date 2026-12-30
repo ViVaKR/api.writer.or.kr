@@ -1,3 +1,4 @@
+using System.Net;
 using Writer.Core.Interfaces.Auth;
 
 namespace Writer.Shared.Services.Auth;
@@ -6,6 +7,10 @@ public class SendmailTemplateService : ISendmailTemplateService
 {
     public string GetWelcomeEmailHtml(string name, string pseudonym, string link)
     {
+        // 가입자가 입력한 값은 HTML 로 해석되지 않게 바꾼다.
+        name = WebUtility.HtmlEncode(name);
+        pseudonym = WebUtility.HtmlEncode(pseudonym);
+
         return $"""
                 <div style="font-family: sans-serif; max-width: 600px; margin: 2em auto; padding: 2em; border: 1px solid #ddd; border-radius: 12px;">
                     <h2 style="color: #1976d2;">환영합니다, {name} ({pseudonym}) 님! 🎉</h2>

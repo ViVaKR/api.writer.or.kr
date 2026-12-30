@@ -28,12 +28,16 @@ public class AuthService(
     SignInManager<ApplicationUser> signInManager,
     ITokenService tokenService,
     IOptions<WebConfig> webConfig,
+    IOptions<JwtConfig> jwtConfig,
     ISendmailService sendmailService,
     ISendmailTemplateService sendmailTemplateService,
     IHttpContextAccessor httpContextAccessor,
     IServiceScopeFactory scopeFactory
 ) : IAuthService
 {
+    private const string InvalidCredentials = "이메일 혹은 비밀번호가 일치하지 않습니다.";
+    private const string InvalidResetLink = "재설정 링크가 유효하지 않거나 만료되었습니다. 다시 요청해 주세요.";
+
     // ══════════════════════════════════════════
     // 🔐 로그인 / 로그아웃
     // ══════════════════════════════════════════
@@ -47,16 +51,16 @@ public class AuthService(
         var user = await userManager.FindByEmailAsync(dto.Email);
 
         if (user is { IsActive: false } or null)
-            return Result<AuthSchema.Identity>.Failure(RsCode.BadRequest, "현재 비 회원 도반이십니다.");
+            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, InvalidCredentials);
 
         // * 비밀번호 체크 (Lockout 포함)
         var result = await signInManager.CheckPasswordSignInAsync(user, dto.Password, true);
 
         if (result.IsLockedOut)
-            return Result<AuthSchema.Identity>.Failure(RsCode.Error, "계정이 잠겼습니다. 잠시후 다시 시도하여 주세요.");
+            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, "계정이 잠겼습니다. 잠시후 다시 시도하여 주세요.");
 
         if (!result.Succeeded)
-            return Result<AuthSchema.Identity>.Failure(RsCode.Error, "이메일 혹은 비밀번호가 일치하지 않습니다.");
+            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, InvalidCredentials);
 
         // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         // 신뢰 기기 검증/
@@ -90,9 +94,11 @@ public class AuthService(
         // * 사용자 정보 업데이트 (Refresh Token 저장)
         user.LastLoginAt = DateTime.UtcNow;
         user.LastLoginIp = dto.IpAddress;
-        user.RefreshToken = refreshToken;
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
-        await userManager.UpdateAsync(user);
+        user.RefreshToken = tokenService.HashRefreshToken(refreshToken);
+        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddMinutes(jwtConfig.Value.RefreshTokenIn);
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+            return Result<AuthSchema.Identity>.Failure(RsCode.Error, "로그인 처리에 실패했습니다. 다시 시도해 주세요.");
 
         var userIdentity = user.ToIdentity(
             accessToken,
@@ -140,62 +146,37 @@ public class AuthService(
     }
 
     /// <summary>
-    /// 토큰갱신
+    /// 토큰갱신. 리프레시 토큰(쿠키)만으로 사용자를 찾는다.
+    /// 액세스 토큰은 브라우저 메모리에만 있어 새로고침하면 사라진다.
     /// </summary>
     public async Task<Result<AuthSchema.Identity>> RefreshTokenAsync(AuthSchema.TokenRefresh dto)
     {
-        // 1. 널 체크
-        if (string.IsNullOrEmpty(dto.RefreshToken) || string.IsNullOrEmpty(dto.AccessToken))
-            return Result<AuthSchema.Identity>.Failure(RsCode.BadRequest, "토큰 정보가 누락되었습니다.");
+        const string expired = "로그인이 만료되었습니다. 다시 로그인해 주세요.";
 
-        // 2. 만료된 토큰에서 정보 추출
-        var principal = tokenService.GetPrincipalFromExpiredToken(dto.AccessToken);
-        if (principal is null)
+        if (string.IsNullOrEmpty(dto.RefreshToken))
+            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, expired);
+
+        var hash = tokenService.HashRefreshToken(dto.RefreshToken);
+        var user = await userManager.Users.FirstOrDefaultAsync(x => x.RefreshToken == hash);
+
+        if (user is not { IsActive: true }
+            || user.RefreshTokenExpiryTime is null
+            || user.RefreshTokenExpiryTime <= DateTime.UtcNow
+            || await userManager.IsLockedOutAsync(user))
         {
-            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, "유효하지 않은 액세스 토큰입니다.");
+            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, expired);
         }
 
-        // 3. 토큰 안의 SecurityStamp 추출 (CONTS.SecurityStamp 클레임)
-        var tokenStamp = principal.FindFirstValue(AppInfrastructure.SecurityStamp);
-
-        // 4. 유저 식별
-        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
-        var user = await userManager.FindByIdAsync(userId ?? "");
-        if (user is null)
-        {
-            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, "존재하지 않는 사용자입니다.");
-        }
-
-        // 🔥 [핵심] DB의 스탬프와 토큰의 스탬프 비교!
-        // 만약 2FA 성공 후 스탬프를 업데이트했다면, 이전 액세스 토큰은 여기서 걸러져야 합니다.
-        if (user.SecurityStamp != tokenStamp)
-        {
-            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, "토큰이 더 이상 유효하지 않습니다. 다시 로그인 해주세요.");
-        }
-
-        // 4. 리프레시 토큰 값 및 만료 시간 검증
-        if (user.RefreshToken != dto.RefreshToken)
-        {
-            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, "리프레시 토큰이 유효하지 않습니다.");
-        }
-
-        if (user.RefreshTokenExpiryTime <= DateTime.UtcNow)
-        {
-            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, "리프레시 토큰이 만료되었습니다.");
-        }
-
-        // 4. 새로운 토큰 생성
         var newAccessToken = await tokenService.GenerateAccessTokenAsync(user);
         var newRefreshToken = tokenService.GenerateRefreshToken();
 
-        // 5. DB 저장
-        user.RefreshToken = newRefreshToken;
-        // 권장 - 만료시간도 같이 갱신
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7); // 슬라이딩 갱신
-        // * 즉시 로그아웃 효과 (모든 기기에서 튕겨나가게 함)
-        await userManager.UpdateAsync(user);
+        user.RefreshToken = tokenService.HashRefreshToken(newRefreshToken);
+        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddMinutes(jwtConfig.Value.RefreshTokenIn); // 슬라이딩 갱신
 
-        // 6. ✅ 순수 데이터 DTO 만 반환 (성공/실패 판단은 Result 가 담당)
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+            return Result<AuthSchema.Identity>.Failure(RsCode.Unauthorized, expired);
+
         var identity = user.ToIdentity(
             newAccessToken,
             newRefreshToken,
@@ -203,7 +184,7 @@ public class AuthService(
             user.EmailConfirmed,
             user.TwoFactorEnabled
         );
-        return Result<AuthSchema.Identity>.Success(identity, "토큰이 성공적으로 갱신되었습니다.");
+        return Result<AuthSchema.Identity>.Success(identity, msg: "토큰이 성공적으로 갱신되었습니다.");
     }
 
     /// <summary>
@@ -211,34 +192,48 @@ public class AuthService(
     /// </summary>
     public async Task<Result> SignUpAsync(AuthSchema.SignUp request)
     {
+        if (!request.AgreeTerms || !request.AgreePrivacy)
+            return Result.Failure(RsCode.BadRequest, "이용약관과 개인정보 처리방침에 동의해 주세요.");
+
+        var pseudonym = request.Pseudonym.Trim();
+        if (pseudonym.Length is < 2 or > 50)
+            return Result.Failure(RsCode.BadRequest, "필명은 2자 이상 50자 이하로 입력해 주세요.");
+
         // * (1) 이메일 중복 확인
         var existingUser = await userManager.FindByEmailAsync(request.Email);
         if (existingUser is not null)
             return Result.Failure(RsCode.BadRequest, "이미 가입된 메일입니다.");
 
         // * (2) 필명 중복 확인
-        var existingPsedonym = await userManager.Users.AnyAsync(x => x.Pseudonym.Equals(request.Pseudonym));
+        var existingPsedonym = await userManager.Users.AnyAsync(x => x.Pseudonym.Equals(pseudonym));
 
         if (existingPsedonym)
             return Result.Failure(RsCode.BadRequest, "이미 사용중이 필명입니다.");
 
         var user = request.ToEntity();
 
+        // 계정 생성과 역할 부여는 함께 성공하거나 함께 취소된다. (커밋 전에 나가면 롤백)
+        await using var transaction = await authDbContext.Database.BeginTransactionAsync();
+
         var createResult = await userManager.CreateAsync(user, request.Password);
 
         if (!createResult.Succeeded)
         {
             var errors = createResult.Errors.Select(x => x.Description).ToArray();
-            return Result.Failure(RsCode.Error, $"회원가입에 실패하였습니다. {string.Join(Environment.NewLine, errors)}");
+            return Result.Failure(RsCode.BadRequest, $"회원가입에 실패하였습니다. {string.Join(Environment.NewLine, errors)}");
         }
 
         // * (4) 기본역할 (User) 부여
-        await userManager.AddToRoleAsync(user, "User");
+        var roleResult = await userManager.AddToRoleAsync(user, "User");
+        if (!roleResult.Succeeded)
+            return Result.Failure(RsCode.Error, "회원가입에 실패하였습니다. 잠시 후 다시 시도해 주세요.");
+
+        await transaction.CommitAsync();
 
         // 이메일 전송에 필요한 '최소한의 데이터'만 변수에 복사
         var userId = user.Id;
         var userEmail = user.Email!;
-        var userFullName = user.FullName;
+        var userFullName = user.FullName ?? user.Pseudonym;
         var userPseudonym = user.Pseudonym;
 
         // 인증 토큰 생성
@@ -259,9 +254,7 @@ public class AuthService(
                 var bgUser = await bgUserManager.FindByIdAsync(userId.ToString())
                     ?? throw new Exception("백그라운드 작업에서 사용자를 찾을 수 없습니다.");
 
-                var confirmationLink = $"{webConfig.Value.Sites.FirstOrDefault()}/MemberShip/ConfirmEmailReply" +
-                                       $"?email={Uri.EscapeDataString(user.Email!)}" +
-                                       $"&token={encodedToken}";
+                var confirmationLink = webConfig.Value.ConfirmEmailLink(userEmail, encodedToken);
 
                 await sendmailService.SendmailAsync(user.Email!, "회원가입을 축하 및 이메일 인증 안내",
                     sendmailTemplateService.GetWelcomeEmailHtml(userFullName, userPseudonym, confirmationLink));
@@ -564,7 +557,7 @@ public class AuthService(
         if (!id.Equals(request.Id)) return false;
         var user = await userManager.FindByIdAsync(id);
         if (user is null) return false;
-        if (user.FullName.Equals(request.FullName)) return false;
+        if (string.Equals(user.FullName, request.FullName)) return false;
         user.FullName = request.FullName;
         user.UpdatedAt = DateTime.UtcNow;
         await userManager.UpdateAsync(user);
@@ -586,7 +579,7 @@ public class AuthService(
     {
         var user = await userManager.FindByEmailAsync(reuest.Email);
         if (user is null)
-            return Result.NotFound("가입되지 않은 이메일입니다. 다시 한번 확인해주시겠어요? 🙏"); // 조금 더 따뜻하게!
+            return Result.Failure(RsCode.BadRequest, InvalidResetLink);
         try
         {
             // 토큰 정화 작업
@@ -598,19 +591,21 @@ public class AuthService(
             if (!result.Succeeded)
             {
                 // 시스템 에러를 사람이 읽기 편한 말로 순화
-                var errorMessage = result.Errors.Any()
-                    ? "입력하신 비밀번호가 규칙에 맞지 않는 것 같아요."
-                    : "재설정 시간이 만료되었습니다. 다시 시도해주세요.";
-                return Result.Failure(RsCode.Error, errorMessage);
+                var errorMessage = result.Errors.Any(e => e.Code == "InvalidToken")
+                    ? InvalidResetLink
+                    : "입력하신 비밀번호가 규칙에 맞지 않는 것 같아요.";
+                return Result.Failure(RsCode.BadRequest, errorMessage);
             }
 
-            // 비밀번호가 바뀌었으니 보안 스탬프를 업데이트하여 이전 세션을 정리할지 말지 결정!
-            // await userManager.UpdateSecurityStampAsync(user);
+            // 비밀번호가 바뀌었으니 다른 기기의 로그인도 끊는다. (보안 스탬프는 Identity 가 갱신)
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+            await userManager.UpdateAsync(user);
             return Result.Success("새로운 비밀번호로 무사히 변경되었습니다. 이제 편안히 수행하세요.");
         }
-        catch (Exception ex)
+        catch (FormatException)
         {
-            return Result.Failure(RsCode.Error, $"처리 중에 잠시 문제가 생겼습니다. 잠시 후 다시 시도해주세요.{ex.Message}");
+            return Result.Failure(RsCode.BadRequest, InvalidResetLink);
         }
     }
 

@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### 인증
+- `AuthController` 추가 (가입, 로그인, 갱신, 로그아웃, 내 정보, 메일 인증, 비밀번호 재설정)
+- 리프레시 토큰: DB 에는 SHA-256 해시, 브라우저에는 HttpOnly 쿠키
+- 메일 링크 주소를 서버 설정에서 생성, 메일 본문의 입력값 HTML 인코딩
+- 가입과 역할 부여를 한 트랜잭션으로, 시작할 때 역할 시드
+- `FullName` 선택, 약관 동의 시각 추가, 비밀번호 10자 이상 (마이그레이션 `IdentityProfile` 필요)
+- 바둑 테이블 `baduk_profiles`, `baduk_games` (마이그레이션 `AddBaduk` 필요)
+
 - 바둑 AI 대국 `POST /baduk/move` (사람 흉내 급수, IP별 분당 60회)
 ### Added
 - 바둑 형세 판단 중계 `POST /baduk/analyze` (익명 허용, IP별 분당 12회)

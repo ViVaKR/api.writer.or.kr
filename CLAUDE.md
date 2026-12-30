@@ -37,6 +37,7 @@ Buddham 솔루션을 참조해 복사해 온 초기 상태이며, 기능은 하�
 - 설정 구역 이름은 `JwtConfig`, `EmailConfig`.
 
 ## 다음 할 일
-1. `AuthController` (가입, 로그인, 토큰 갱신)
-2. `SeedRunAsync` 호출 여부 확인
-3. 동영상 처리를 쓸 때 Dockerfile 에 `ffmpeg` 추가
+1. 빌드 확인, 마이그레이션 `IdentityProfile`(Auth)·`AddBaduk`(Public) 생성과 적용
+2. 프론트: `/auth/confirm-email`, `/auth/reset-password` 화면 (요청은 `withCredentials`)
+3. 인증 2단계: 기기별 refresh_tokens 테이블, 필명 유일 인덱스, 탈퇴 익명화, 문구·복사 흔적 정리
+4. 동영상 처리를 쓸 때 Dockerfile 에 `ffmpeg` 추가

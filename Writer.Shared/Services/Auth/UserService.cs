@@ -66,7 +66,7 @@ public class UserService(
             // ※ 팁: string.IsNullOrWhiteSpace(x.FullName) 조건은 EF Core 번역 시 불필요한 IS NOT NULL 조건을 양산할 수 있으므로,
             //       DB 컬럼이 널 허용(Nullable)이 아니라면 EF.Functions.ILike 만 남겨두는 것이 SQL이 더 깔끔해집니다.
             baseQuery = baseQuery.Where(x =>
-                EF.Functions.ILike(x.FullName, $"%{k}%") ||
+                EF.Functions.ILike(x.FullName!, $"%{k}%") ||
                 (!string.IsNullOrWhiteSpace(x.Email) && EF.Functions.ILike(x.Email, $"%{k}%")) ||
                 EF.Functions.ILike(x.Pseudonym, $"%{k}%") ||
                 (!string.IsNullOrWhiteSpace(x.Introduction) && EF.Functions.ILike(x.Introduction, $"%{k}%"))
@@ -152,7 +152,7 @@ public class UserService(
 
             baseQuery = baseQuery.Where(x =>
                 EF.Functions.ILike(x.Pseudonym, $"%{k}%") ||
-                EF.Functions.ILike(x.FullName, $"%{k}%") ||
+                EF.Functions.ILike(x.FullName!, $"%{k}%") ||
                 (!string.IsNullOrWhiteSpace(x.Introduction) && EF.Functions
                     .ILike(x.Introduction, $"%{k}%")) ||
 

@@ -93,6 +93,8 @@ public static class ServiceCollectionExtensions
         services.AddOptions<WebConfig>()
             .Bind(configuration.GetSection(WebConfig.SectionName))
             .Validate(x => x.Sites.Count > 0, "WebConfig:Sites 가 비어 있습니다.")
+            .Validate(x => x.Sites.TryGetValue(AccountLinks.SiteKey, out var urls) && urls.Length > 0,
+                "WebConfig:Sites:Writer 가 필요합니다. (메일 링크 주소)")
             .Validate(x => x.AllUrls.All(u =>
                 Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && !u.EndsWith('/')),
                     "WebConfig:Sites 의 모든 URL은 끝 슬래시 없는 절대 https 주서여야 합니다.")
@@ -207,7 +209,7 @@ public static class ServiceCollectionExtensions
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            options.AddPolicy("email", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy(AppInfrastructure.EmailRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
@@ -219,7 +221,7 @@ public static class ServiceCollectionExtensions
 
             // 로그인 / 2단계 인증 / 복구 코드 로그인: IP 당 1분에 10회
             // ※ Connection.RemoteIpAddress 는 UseForwardedHeaders() 가 먼저 실행되어야 실제 클라이언트 IP 가 된다.
-            options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy(AppInfrastructure.AuthRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
@@ -311,9 +313,9 @@ public static class ServiceCollectionExtensions
         services.AddIdentity<ApplicationUser, ApplicationRole>(x =>
         {
             x.Password.RequireDigit = true;
-            x.Password.RequiredLength = 8;
-            x.Password.RequireNonAlphanumeric = true;
-            x.Password.RequireUppercase = true;
+            x.Password.RequiredLength = 10;
+            x.Password.RequireNonAlphanumeric = false;
+            x.Password.RequireUppercase = false;
             x.Password.RequireLowercase = true;
             x.User.RequireUniqueEmail = true;
             x.Lockout.AllowedForNewUsers = true;
@@ -469,6 +471,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<VideoProcessingWorker>();
 
         // ================== [이메일] ==================
+        services.AddScoped<IEmailAuthService, EmailAuthService>();
         services.AddScoped<ISendmailService, SendmailService>();
         services.AddScoped<ISendmailTemplateService, SendmailTemplateService>();
 

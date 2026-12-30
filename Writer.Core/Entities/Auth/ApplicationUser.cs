@@ -5,7 +5,7 @@ using Writer.Core.Interfaces;
 
 public class ApplicationUser : IdentityUser<Guid>, IAuditable, ISoftDeletable
 {
-    public required string FullName { get; set; }
+    public string? FullName { get; set; }
     public required string Pseudonym { get; set; } = string.Empty;
     public string? Avatar { get; set; }
     public string? RefreshToken { get; set; }
@@ -13,6 +13,8 @@ public class ApplicationUser : IdentityUser<Guid>, IAuditable, ISoftDeletable
     public string? TrustedDeviceKey { get; set; }
     public DateTime? TrustedDeviceExpiry { get; set; }
     public string? Introduction { get; set; }
+    public DateTime? TermsAgreedAt { get; set; }
+    public DateTime? PrivacyAgreedAt { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime? LastLoginAt { get; set; }
     public string? LastLoginIp { get; set; }

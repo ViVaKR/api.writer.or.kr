@@ -20,7 +20,7 @@ public class ApplicationUserConfiguration
         builder.Property(x => x.Id).HasColumnType(PgTypes.Uuid)
             .HasValueGenerator<SequentialGuidValueGenerator>();
 
-        builder.Property(x => x.FullName).IsRequired().HasMaxLength(256).HasColumnType(PgTypes.Text);
+        builder.Property(x => x.FullName).IsRequired(false).HasMaxLength(256).HasColumnType(PgTypes.Text);
         builder.Property(x => x.Pseudonym).IsRequired().HasMaxLength(50).HasColumnType(PgTypes.Text);
         builder.Property(x => x.Avatar).HasMaxLength(256).HasColumnType(PgTypes.Text);
         builder.Property(x => x.RefreshToken).HasColumnType(PgTypes.Text);

@@ -2,6 +2,7 @@ using Viva.Chat;
 using Writer.Shared.Constants;
 using Writer.Shared.Extensions;
 using Writer.Shared.Middlewares;
+using Writer.Shared.Seeds;
 
 // ==============================================================
 // 1반: [빌드업 및 선수단 등록 센터] (var app = builder.Build(); 윗부분)
@@ -56,6 +57,17 @@ builder.Services.AddVivaChat(options =>
 builder.Services.AddBadukServices(builder.Configuration);
 
 var app = builder.Build();
+
+// 기본 역할 시드. DB 가 준비되지 않아도 바둑 등 다른 기능은 떠야 하므로 기록만 남긴다.
+try
+{
+    await app.SeedRunAsync();
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "역할 시드 실패: 가입이 동작하지 않습니다. DB 상태를 확인하세요.");
+}
+
 // 순서가 중요: 접속자 IP 복원 → 오류 처리 → 라우팅 → CORS → 인증 → 처리율 제한 → 권한
 app.UseWriterMiddlewares(app.Environment);
 

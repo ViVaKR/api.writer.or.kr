@@ -40,16 +40,12 @@ public class TokenService(
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()), // 사용자 식별자
             new(JwtRegisteredClaimNames.NameId, user.Id.ToString()), // 사용자 식별자
             new(JwtRegisteredClaimNames.Email, user.Email!), // 이메일
-            new(JwtRegisteredClaimNames.Name, user.FullName), // 사용자 이름
+            new(JwtRegisteredClaimNames.Name, user.FullName ?? user.Pseudonym), // 사용자 이름
             new(JwtRegisteredClaimNames.PreferredUsername, user.Pseudonym), // 별칭
             new(JwtRegisteredClaimNames.Picture, user.Avatar ?? string.Empty), // 프로필 이미지
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()), // 토큰 고유 식별자
             new(JwtRegisteredClaimNames.Iat, iat, ClaimValueTypes.Integer64), // 발급 시각
-            new(AppInfrastructure.SecurityStamp, user.SecurityStamp!), // 보안 상태 검증
-            // 신뢰 장치 식별
-            new(AppInfrastructure.TrustedDeviceKey, user.TrustedDeviceKey ?? string.Empty),
-            // 신뢰 장치 만료
-            new(AppInfrastructure.TrustedDeviceExpiry, user.TrustedDeviceExpiry?.ToString("O") ?? string.Empty)
+            new(AppInfrastructure.SecurityStamp, user.SecurityStamp!) // 보안 상태 검증
         ];
 
         // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -138,6 +134,10 @@ public class TokenService(
             return null;
         }
     }
+
+    // --> DB 에 저장하고 조회할 때 쓰는 SHA-256 해시
+    public string HashRefreshToken(string refreshToken)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 
     // --> (Create Refresh Token) 리프레시 토큰 생성 (DB 에는 해시만 저장: AuthService)
     public string GenerateRefreshToken()
