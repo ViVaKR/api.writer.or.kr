@@ -55,27 +55,13 @@ builder.Services.AddVivaChat(options =>
 // *13. Baduk (KataGo)
 builder.Services.AddBadukServices(builder.Configuration);
 
-builder.Services.AddControllers();
-
-builder.Services.AddHealthChecks();
-
 var app = builder.Build();
-
 // 순서가 중요: 접속자 IP 복원 → 오류 처리 → 라우팅 → CORS → 인증 → 처리율 제한 → 권한
-app.UseForwardedHeaders();
-app.UseMiddleware<GlobalResponseMiddleware>();
-app.UseExceptionHandler();
-app.UseRouting();
-app.UseCors(AppInfrastructure.CorsPolicy);
-
-// VivaKR.Chat 2
-app.MapVivaChat();
-
-app.UseAuthentication();
-app.UseRateLimiter();
-app.UseAuthorization();
+app.UseWriterMiddlewares(app.Environment);
 
 app.MapControllers();
-app.MapHealthChecks("/healthz");
+app.UseCommonHealthChecks();
 
-app.Run();
+app.MapVivaChat();
+
+await app.RunAsync();
